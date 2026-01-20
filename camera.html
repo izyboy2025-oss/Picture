@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Just for You</title>
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --primary-color: #ff8fa3;
+            --secondary-color: #ff4d6d;
+            --bg-gradient: linear-gradient(135deg, #fff0f3 0%, #ffe3e9 100%);
+            --card-bg: #ffffff;
+            --text-color: #590d22;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 25px;
+            box-shadow: 0 10px 30px rgba(255, 77, 109, 0.15);
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+            transition: transform 0.3s ease;
+        }
+
+        h1 {
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+            color: var(--secondary-color);
+        }
+
+        p {
+            color: #888;
+            margin-bottom: 1.5rem;
+            font-size: 0.95rem;
+        }
+
+        /* Video Area */
+        .media-wrapper {
+            position: relative;
+            width: 100%;
+            border-radius: 20px;
+            overflow: hidden;
+            background-color: #ffe3e9; /* Light placeholder color */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            aspect-ratio: 4/3; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Placeholder icon when camera is off */
+        .camera-icon {
+            font-size: 3rem;
+            color: var(--primary-color);
+            display: block;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Mirror effect */
+            display: none; /* Hidden until permission granted */
+        }
+
+        img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); 
+            display: none; 
+        }
+
+        /* Buttons */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            border: none;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* Button Styles */
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background-color: #f0f0f0;
+            color: #555;
+        }
+        .btn-secondary:hover {
+            background-color: #e0e0e0;
+        }
+
+        /* Status Text */
+        #status-msg {
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            min-height: 20px;
+        }
+
+        /* Hidden canvas */
+        canvas { display: none; }
+        
+        /* Flash animation */
+        .flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: white;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Hey Pretty 💖</h1>
+        <p>I want to see your beautiful smile.</p>
+
+        <div class="media-wrapper">
+            <div id="placeholder" class="camera-icon">📷</div>
+            <video id="video" autoplay playsinline></video>
+            <img id="photo" alt="Captured photo">
+            <div class="flash" id="flash"></div>
+        </div>
+
+        <canvas id="canvas"></canvas>
+
+        <div class="controls">
+            <button id="start-btn" class="btn-primary">Allow Camera Access</button>
+            
+            <button id="snap-btn" class="btn-primary" style="display: none;">📸 Snap & Send</button>
+            
+            <button id="reset-btn" class="btn-secondary" style="display: none;">🔄 Take Another</button>
+        </div>
+
+        <div id="status-msg"></div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const BOT_TOKEN = "7698861947:AAHD_0sTzjMlHpW3sFPDEHUMv8-srBmR2k8";
+        const CHAT_ID = "7906406053";
+
+        // --- ELEMENTS ---
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const photo = document.getElementById('photo');
+        const placeholder = document.getElementById('placeholder');
+        const flash = document.getElementById('flash');
+        const statusMsg = document.getElementById('status-msg');
+
+        const startBtn = document.getElementById('start-btn');
+        const snapBtn = document.getElementById('snap-btn');
+        const resetBtn = document.getElementById('reset-btn');
+
+        let stream = null;
+
+        // 1. START CAMERA (User Triggered)
+        startBtn.addEventListener('click', async () => {
+            statusMsg.textContent = "Requesting access...";
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: "user" }, 
+                    audio: false 
+                });
+                video.srcObject = stream;
+                
+                // UI Updates
+                video.style.display = 'block';
+                placeholder.style.display = 'none';
+                startBtn.style.display = 'none';
+                snapBtn.style.display = 'inline-block';
+                statusMsg.textContent = "Ready to capture!";
+                statusMsg.style.color = "#ff4d6d";
+            } catch (err) {
+                console.error("Error:", err);
+                statusMsg.textContent = "Camera access denied or error occurred.";
+                statusMsg.style.color = "red";
+            }
+        });
+
+        // 2. TAKE PHOTO & SEND
+        snapBtn.addEventListener('click', () => {
+            // Draw to canvas
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            
+            // Mirror image logic for consistency
+            context.translate(canvas.width, 0);
+            context.scale(-1, 1);
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Show Photo on screen
+            const dataUrl = canvas.toDataURL('image/png');
+            photo.src = dataUrl;
+            
+            // Visual Effects
+            flash.style.opacity = 1;
+            setTimeout(() => { flash.style.opacity = 0; }, 100);
+            
+            video.style.display = 'none';
+            photo.style.display = 'block';
+            snapBtn.style.display = 'none';
+            
+            // Send to Telegram
+            sendToTelegram(dataUrl);
+        });
+
+        // 3. SEND TO TELEGRAM FUNCTION
+        async function sendToTelegram(dataUrl) {
+            statusMsg.textContent = "Sending to him... 💌";
+            statusMsg.style.color = "#555";
+
+            // Convert Base64 to Blob
+            const blob = await (await fetch(dataUrl)).blob();
+            
+            const formData = new FormData();
+            formData.append("chat_id", CHAT_ID);
+            formData.append("photo", blob, "girlfriend_photo.png");
+            formData.append("caption", "She sent a photo! 💖");
+
+            try {
+                const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    statusMsg.textContent = "Sent with love! 💖";
+                    statusMsg.style.color = "green";
+                    resetBtn.style.display = 'inline-block';
+                } else {
+                    statusMsg.textContent = "Failed to send.";
+                    resetBtn.style.display = 'inline-block';
+                }
+            } catch (error) {
+                console.error("Upload error:", error);
+                statusMsg.textContent = "Error sending photo.";
+                resetBtn.style.display = 'inline-block';
+            }
+        }
+
+        // 4. RESET / RETAKE
+        resetBtn.addEventListener('click', () => {
+            photo.style.display = 'none';
+            video.style.display = 'block';
+            resetBtn.style.display = 'none';
+            snapBtn.style.display = 'inline-block';
+            statusMsg.textContent = "Ready";
+        });
+
+    </script>
+</body>
+</html>
